@@ -32,10 +32,10 @@ SEGMENTS_DIR = os.path.join(HERE, "..", "spec", "segments")
 TARGETS = {
     "chrome": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/{v}.0.0.0 Safari/537.36", 70, 158),
+        "(KHTML, like Gecko) Chrome/{v}.0.0.0 Safari/537.36", 70, 159),
     "chrome-mobile": (
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/{v}.0.0.0 Mobile Safari/537.36", 70, 158),
+        "(KHTML, like Gecko) Chrome/{v}.0.0.0 Mobile Safari/537.36", 70, 159),
     "firefox": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:{v}.0) "
         "Gecko/20100101 Firefox/{v}.0", 78, 153),

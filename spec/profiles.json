@@ -13889,6 +13889,10 @@
     "tls": {
       "ja4": "t12d220700_0d4ca5d4ec72_3304d8368043",
       "client_version": 771,
+      "psk_modes": [],
+      "cert_compression": [],
+      "app_settings": [],
+      "ech": false,
       "ciphers": [
         255,
         49196,
@@ -14000,6 +14004,12 @@
     "tls": {
       "ja4": "t13d1714h1_5b57614c22b0_43ade6aba3df",
       "client_version": 771,
+      "psk_modes": [
+        1
+      ],
+      "cert_compression": [],
+      "app_settings": [],
+      "ech": false,
       "ciphers": [
         4865,
         4866,
@@ -14128,6 +14138,12 @@
     "tls": {
       "ja4": "t13d181100_5d04281c6031_ef7df7f74e48",
       "client_version": 771,
+      "psk_modes": [
+        1
+      ],
+      "cert_compression": [],
+      "app_settings": [],
+      "ech": false,
       "ciphers": [
         4865,
         4866,
@@ -14247,6 +14263,12 @@
     "tls": {
       "ja4": "t13d1713ht_5b57614c22b0_92b258c289ac",
       "client_version": 771,
+      "psk_modes": [
+        1
+      ],
+      "cert_compression": [],
+      "app_settings": [],
+      "ech": false,
       "ciphers": [
         4865,
         4866,
@@ -14368,11 +14390,17 @@
     "id": "bun:sdk-tls13-pq2",
     "aliases": [],
     "mode": "initial",
-    "provenance": "bun 1.4.4 起:us_ssl_ctx_set_verify_signature_algorithms() 显式设 11 条 sigalgs (= BoringSSL kVerifySignatureAlgorithms 9 条 + ed25519 0x0807 + ecdsa_secp521r1_sha512 0x0603)。实采自 CC 2.1.302 (bun 1.4.4+0049fd75e) 本机 ClientHello。cipher/groups/扩展全同 pq,仅 sigalgs 9->11。",
+    "provenance": "bun 1.4.4 起:us_ssl_ctx_set_verify_signature_algorithms() 显式设 11 条 sigalgs (= BoringSSL kVerifySignatureAlgorithms 9 条 + ed25519 0x0807 + ecdsa_secp521r1_sha512 0x0603)。实采自 CC 2.1.302 (bun 1.4.4+0049fd75e) 本机 ClientHello。cipher/groups/扩展全同 pq,仅 sigalgs 9->11。 ⭐ 2026-12-02 再核:CC 2.1.332(bun 1.4.6+358d8293c)真机 ClientHello 实采(假 CONNECT 代理,凭据不出域),与本 profile 逐字节相同(cipher/扩展序/sigalgs 11 条/groups 0x11ec,1d,17,18/key_share 组),JA4 两形态均 == pq2。sigalgs 数组/default_ciphers.h/groups 设置在 bun 1.4.4、1.4.5、main-HEAD(1.4.6,commit f6320c20d) 三点逐字节一致;判据是对 CC 2.1.332 那颗 1.4.6+358d8293c 二进制的实采(源码仅旁证,该构建确切 commit GitHub 不给按裸 SHA 取)。raw 见 spec/golden/bun146_{sdk,axios}_ch.bin。",
     "default_config": true,
     "tls": {
       "ja4": "t13d1713h1_5b57614c22b0_7f527383e249",
       "client_version": 771,
+      "psk_modes": [
+        1
+      ],
+      "cert_compression": [],
+      "app_settings": [],
+      "ech": false,
       "ciphers": [
         4865,
         4866,
@@ -14501,6 +14529,12 @@
     "tls": {
       "ja4": "t13d181000_5d04281c6031_b40ce78f8105",
       "client_version": 771,
+      "psk_modes": [
+        1
+      ],
+      "cert_compression": [],
+      "app_settings": [],
+      "ech": false,
       "ciphers": [
         4865,
         4866,
@@ -14613,11 +14647,17 @@
     "id": "bun:nhttps-tls13-pq2",
     "aliases": [],
     "mode": "initial",
-    "provenance": "bun 1.4.4 起:us_ssl_ctx_set_verify_signature_algorithms() 显式设 11 条 sigalgs (= BoringSSL kVerifySignatureAlgorithms 9 条 + ed25519 0x0807 + ecdsa_secp521r1_sha512 0x0603)。实采自 CC 2.1.302 (bun 1.4.4+0049fd75e) 本机 ClientHello。cipher/groups/扩展全同 pq,仅 sigalgs 9->11。",
+    "provenance": "bun 1.4.4 起:us_ssl_ctx_set_verify_signature_algorithms() 显式设 11 条 sigalgs (= BoringSSL kVerifySignatureAlgorithms 9 条 + ed25519 0x0807 + ecdsa_secp521r1_sha512 0x0603)。实采自 CC 2.1.302 (bun 1.4.4+0049fd75e) 本机 ClientHello。cipher/groups/扩展全同 pq,仅 sigalgs 9->11。 ⭐ 2026-12-02 再核:CC 2.1.332(bun 1.4.6+358d8293c)真机 ClientHello 实采(假 CONNECT 代理,凭据不出域),与本 profile 逐字节相同(cipher/扩展序/sigalgs 11 条/groups 0x11ec,1d,17,18/key_share 组),JA4 两形态均 == pq2。sigalgs 数组/default_ciphers.h/groups 设置在 bun 1.4.4、1.4.5、main-HEAD(1.4.6,commit f6320c20d) 三点逐字节一致;判据是对 CC 2.1.332 那颗 1.4.6+358d8293c 二进制的实采(源码仅旁证,该构建确切 commit GitHub 不给按裸 SHA 取)。raw 见 spec/golden/bun146_{sdk,axios}_ch.bin。",
     "default_config": true,
     "tls": {
       "ja4": "t13d181000_5d04281c6031_25d8bb11352d",
       "client_version": 771,
+      "psk_modes": [
+        1
+      ],
+      "cert_compression": [],
+      "app_settings": [],
+      "ech": false,
       "ciphers": [
         4865,
         4866,

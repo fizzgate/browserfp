@@ -114,13 +114,21 @@ def h2_defaults(tag):
 
     # 形如 http2_settings[spdy::SETTINGS_X] = <常量或字面量>;
     # 赋值常常换行，所以跨行匹配
+    # 两种写法都要认，都是 spdy::SettingsMap 的默认值赋值，语义相同：
+    #   http2_settings[spdy::SETTINGS_X] = VALUE;              （M158 及更早）
+    #   http2_settings.try_emplace(spdy::SETTINGS_X, VALUE);   （M159 起：operator[]
+    #       + find 被重构成 try_emplace，只改写法不改发哪些键/取哪个常量）
     pairs = re.findall(
         r"http2_settings\[spdy::(SETTINGS_\w+)\]\s*=\s*([A-Za-z_0-9]+)\s*;",
+        body)
+    pairs += re.findall(
+        r"http2_settings\.try_emplace\(\s*spdy::(SETTINGS_\w+)\s*,"
+        r"\s*([A-Za-z_0-9]+)\s*\)",
         body)
     if not pairs:
         raise LookupError(f"{tag} 的 AddDefaultHttp2Settings 里一个赋值都没解析到")
 
-    settings = []
+    by_sid = {}
     for key, rhs in pairs:
         sid = SETTING_IDS.get(key)
         if sid is None:
@@ -132,8 +140,8 @@ def h2_defaults(tag):
             val = _const(files, rhs)
             if val is None:
                 raise LookupError(f"{tag} 找不到常量 {rhs} 的定义")
-        settings.append((sid, val))
-    settings.sort()                       # std::map 迭代序 = 键号升序
+        by_sid[sid] = val
+    settings = sorted(by_sid.items())     # std::map 迭代序 = 键号升序
 
     sess = _const(files, "kSpdySessionMaxRecvWindowSize")
     if sess is None:
