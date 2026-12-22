@@ -48,6 +48,7 @@ const HS_CERTIFICATE_VERIFY = 15;
 const HS_FINISHED = 20;
 const HS_KEY_UPDATE = 24;
 const HS_COMPRESSED_CERTIFICATE = 25; // RFC 8879
+const HS_APPLICATION_SETTINGS = 26;   // draft-vvv-tls-alps
 
 const CERT_COMPRESS_ZLIB = 1;
 const CERT_COMPRESS_BROTLI = 2;
@@ -57,6 +58,7 @@ const EXT_SERVER_NAME = 0;
 const EXT_SUPPORTED_GROUPS = 10;
 const EXT_SIGNATURE_ALGORITHMS = 13;
 const EXT_ALPN = 16;
+const EXT_APPLICATION_SETTINGS = 17513; // 0x4469, draft-vvv-tls-alps
 const EXT_SUPPORTED_VERSIONS = 43;
 const EXT_KEY_SHARE = 51;
 
@@ -633,6 +635,9 @@ class TLS13Client extends Duplex {
     const chBody = this.clientHelloRecord.subarray(5); // handshake_msg = type(1)+len(3)+body
     this.transcript.push(chBody);
 
+    this._profile = opts.profile || null;
+    this._serverAlps = false;
+
     // 支持"CH 已经在外部写出、且部分回包已经预读"的场景（连接层需要 peek ServerHello
     // 才能决定分流到 TLS12 还是 TLS13）：pendingBuf 会在 handshake() 里被灌进 record 层。
     this._pendingBuf = opts.pendingBuf || null;
@@ -859,7 +864,6 @@ class TLS13Client extends Duplex {
   }
 
   _processEncryptedExtensions(body, full) {
-    // 只从中拿 ALPN。其它扩展先不处理。
     const r = new Reader(body);
     const extsRaw = r.vec(2);
     const er = new Reader(extsRaw);
@@ -867,13 +871,14 @@ class TLS13Client extends Duplex {
       const t = er.u16();
       const d = er.vec(2);
       if (t === EXT_ALPN) {
-        // ALPN vec<1>{ vec<1>{ protocol_name } }
         const ar = new Reader(d);
         const listRaw = ar.vec(2);
         const lr = new Reader(listRaw);
         const nameLen = lr.u8();
         const name = lr.bytes(nameLen).toString('ascii');
         this.negotiatedAlpn = name;
+      } else if (t === EXT_APPLICATION_SETTINGS) {
+        this._serverAlps = true;
       }
     }
     this.transcript.push(full);
@@ -966,10 +971,37 @@ class TLS13Client extends Duplex {
       throw new Error('server Finished verify_data 不符');
     }
 
-    // 转录追加 server Finished，为计算 app secrets 用
+    // 转录追加 server Finished
     this.transcript.push(full);
 
-    // 送客户端 Finished：先算 verify_data
+    // CH..SF 转录快照——app traffic secrets 只用这段（RFC 8446 §7.1）
+    const transcriptChSF = this.transcript.slice();
+
+    // 中间兼容性 CCS
+    this.rl.writePlain(CT_CHANGE_CIPHER_SPEC, Buffer.from([0x01]));
+
+    // ALPS: 客户端回 EncryptedExtensions（type 8），加入 transcript，Finished 覆盖它
+    if (this._serverAlps && this.negotiatedAlpn === 'h2') {
+      const alpsSettings = this._buildAlpsH2Settings();
+      const extBody = new Writer()
+        .u16(EXT_APPLICATION_SETTINGS)
+        .u16(alpsSettings.length)
+        .bytes(alpsSettings)
+        .build();
+      const eeBody = new Writer()
+        .u16(extBody.length)
+        .bytes(extBody)
+        .build();
+      const alpsMsg = new Writer()
+        .u8(HS_ENCRYPTED_EXTENSIONS)
+        .u24(eeBody.length)
+        .bytes(eeBody)
+        .build();
+      this.rl.writeEncrypted(CT_HANDSHAKE, alpsMsg);
+      this.transcript.push(alpsMsg);
+    }
+
+    // 客户端 Finished：verify_data 覆盖 CH..SF [+ client EE]
     const cFinKey = hkdfExpandLabel(this.params.hash, this.cHS, 'finished',
       Buffer.alloc(0), hashLen(this.params.hash));
     const cTh = transcriptHash(this.params.hash, this.transcript);
@@ -979,22 +1011,16 @@ class TLS13Client extends Duplex {
       .u24(cVerify.length)
       .bytes(cVerify)
       .build();
-
-    // 中间兼容性 CCS —— 一些中间盒会因为看不到明文 CCS 而抛掉后续；发一条无害
-    this.rl.writePlain(CT_CHANGE_CIPHER_SPEC, Buffer.from([0x01]));
-    // 客户端 Finished 仍走当前 client_handshake sealer
     this.rl.writeEncrypted(CT_HANDSHAKE, cFinishedMsg);
     this.transcript.push(cFinishedMsg);
 
-    // 切到 application traffic
+    // 切到 application traffic — CH..SF（不含 client EE / CF）
     const zero = Buffer.alloc(hashLen(this.params.hash));
     const derived2 = hkdfExpandLabel(this.params.hash, this.handshakeSecret, 'derived',
       transcriptHash(this.params.hash, []), hashLen(this.params.hash));
     const masterSecret = hkdfExtract(this.params.hash, derived2, zero);
-    // c ap traffic / s ap traffic 用**server Finished 之前**的转录（RFC 8446 §7.1）
-    const chSF = this.transcript.slice(0, this.transcript.length - 1); // 剔掉刚追加的 client Finished
-    const cAP = deriveSecret(this.params.hash, masterSecret, 'c ap traffic', chSF);
-    const sAP = deriveSecret(this.params.hash, masterSecret, 's ap traffic', chSF);
+    const cAP = deriveSecret(this.params.hash, masterSecret, 'c ap traffic', transcriptChSF);
+    const sAP = deriveSecret(this.params.hash, masterSecret, 's ap traffic', transcriptChSF);
     const cAPK = trafficKeys(this.params, cAP);
     const sAPK = trafficKeys(this.params, sAP);
     this.rl.sealer = new AeadSealer(this.params, cAPK.key, cAPK.iv);
@@ -1011,6 +1037,13 @@ class TLS13Client extends Duplex {
     // 若有握手阶段错帧的应用数据（不该出现），先吐出
     for (const c of this._earlyAppData) this.push(c);
     this._earlyAppData.length = 0;
+  }
+
+  _buildAlpsH2Settings() {
+    // Chrome 对 h2 的 ALPS 值是空的（net_http_network_session.cc 全版本：
+    // application_settings_[kProtoHTTP2] = {} —— "Enable ALPS for HTTP/2 with empty data"）。
+    // 真实 SETTINGS 走 h2 连接 preface，不走 ALPS，所以这里固定返回空载荷。
+    return Buffer.alloc(0);
   }
 
   // Duplex 侧
@@ -1418,6 +1451,7 @@ async function connect(opts) {
       clientHelloRecord: hello,
       keys,
       alpn: opts.alpn,
+      profile,
       pendingBuf: peekRes.pendingBuf,
       clientHelloAlreadySent: true,
     });

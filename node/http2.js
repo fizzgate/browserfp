@@ -147,7 +147,15 @@ async function request({
   stream.write(prefaceBytes);
 
   // 状态
-  const decoder = new Decoder(4096);
+  // ALPS / SETTINGS 里我们声称的 HEADER_TABLE_SIZE（从 preface 提取或默认 65536）
+  let hdrTableSize = 65536;
+  try {
+    const sLen = (prefaceBytes[24] << 16) | (prefaceBytes[25] << 8) | prefaceBytes[26];
+    for (let i = 33; i < 33 + sLen; i += 6) {
+      if (prefaceBytes.readUInt16BE(i) === 1) { hdrTableSize = prefaceBytes.readUInt32BE(i + 2); break; }
+    }
+  } catch (_) {}
+  const decoder = new Decoder(hdrTableSize);
   const streamId = 1; // 客户端第一个流
 
   const respHeaders = [];
